@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XO - البسيط القاتل</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f0e8;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+            max-width: 400px;
+            width: 100%;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2.5em;
+            color: #4a3728;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .subtitle {
+            color: #8b7355;
+            font-size: 0.85em;
+            margin-bottom: 20px;
+        }
+
+        .score {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 20px;
+            font-size: 0.9em;
+            color: #6b5a4a;
+        }
+
+        .score span {
+            background: #faf7f2;
+            padding: 6px 14px;
+            border-radius: 12px;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 8px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .cell {
+            background: #faf7f2;
+            border: 2px solid #d4c4b0;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3em;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #4a3728;
+        }
+
+        .cell:hover:not(.taken) {
+            background: #f0ebe0;
+            border-color: #c4a882;
+        }
+
+        .cell.taken {
+            cursor: not-allowed;
+        }
+
+        .cell.x {
+            color: #d4756b;
+            background: #fef0ef;
+        }
+
+        .cell.o {
+            color: #6b8fa3;
+            background: #eef4f8;
+        }
+
+        .cell.win {
+            background: #e8f5e0 !important;
+            border-color: #7ab86c !important;
+            animation: winGlow 0.6s ease-in-out infinite alternate;
+        }
+
+        @keyframes winGlow {
+            from { box-shadow: 0 0 8px rgba(122, 184, 108, 0.3); }
+            to { box-shadow: 0 0 20px rgba(122, 184, 108, 0.6); }
+        }
+
+        .status {
+            font-size: 1.2em;
+            color: #4a3728;
+            margin-bottom: 16px;
+            min-height: 30px;
+            font-weight: 600;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: 2px solid #d4c4b0;
+            background: #faf7f2;
+            color: #6b5a4a;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 0.9em;
+            font-weight: 600;
+            transition: all 0.25s;
+        }
+
+        .btn:hover {
+            background: #f0ebe0;
+        }
+
+        .btn.primary {
+            background: #6b5a4a;
+            color: white;
+            border-color: #6b5a4a;
+        }
+
+        .btn.primary:hover {
+            background: #5a4a3a;
+        }
+
+        @media (max-width: 400px) {
+            .board {
+                grid-template-columns: repeat(3, 80px);
+                grid-template-rows: repeat(3, 80px);
+                gap: 6px;
+            }
+            .cell {
+                font-size: 2.5em;
+            }
+            h1 {
+                font-size: 2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>X O</h1>
+        <div class="subtitle">صلي على النبي</div>
+
+        <div class="score">
+            <span>😊 أنت: <strong id="playerScore">0</strong></span>
+            <span>🤖 AI: <strong id="aiScore">0</strong></span>
+            <span>🤝 تعادل: <strong id="drawScore">0</strong></span>
+        </div>
+
+        <div class="board" id="board"></div>
+        <div class="status" id="status">👤 دورك</div>
+
+        <div class="buttons">
+            <button class="btn primary" onclick="resetGame()">🔄 لعبة جديدة</button>
+            <button class="btn" onclick="resetAll()">🗑️ تصفير النتيجة</button>
+        </div>
+    </div>
+
+    <script>
+        const boardEl = document.getElementById('board');
+        const status = document.getElementById('status');
+        const playerScoreEl = document.getElementById('playerScore');
+        const aiScoreEl = document.getElementById('aiScore');
+        const drawScoreEl = document.getElementById('drawScore');
+
+        let gameBoard = ['', '', '', '', '', '', '', '', ''];
+        let gameActive = true;
+        let playerScore = 0;
+        let aiScore = 0;
+        let drawScore = 0;
+        let aiThinking = false;
+        let moveCount = 0;
+
+        const winConditions = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8],
+            [0, 3, 6], [1, 4, 7], [2, 5, 8],
+            [0, 4, 8], [2, 4, 6]
+        ];
+
+        createBoard();
+        status.textContent = '👤 دورك';
+
+        function createBoard() {
+            boardEl.innerHTML = '';
+            gameBoard.forEach((cell, index) => {
+                const cellElement = document.createElement('div');
+                cellElement.classList.add('cell');
+                cellElement.setAttribute('data-index', index);
+                cellElement.addEventListener('click', () => handleCellClick(index));
+                if (cell) {
+                    cellElement.classList.add('taken', cell.toLowerCase());
+                    cellElement.textContent = cell;
+                }
+                boardEl.appendChild(cellElement);
+            });
+        }
+
+        function handleCellClick(index) {
+            if (gameBoard[index] !== '' || !gameActive || aiThinking) return;
+
+            moveCount++;
+            gameBoard[index] = 'X';
+            updateCell(index, 'X');
+
+            if (checkWin('X')) {
+                gameActive = false;
+                playerScore++;
+                playerScoreEl.textContent = playerScore;
+                status.textContent = '🎉 فزت! (مستحيل!)';
+                highlightWinCells('X');
+                return;
+            }
+
+            if (gameBoard.every(cell => cell !== '')) {
+                gameActive = false;
+                drawScore++;
+                drawScoreEl.textContent = drawScore;
+                status.textContent = '🤝 تعادل! بصعوبة...';
+                return;
+            }
+
+            aiThinking = true;
+            status.textContent = '🤖 AI يخطط لتدميرك...';
+            setTimeout(() => {
+                aiMove();
+                aiThinking = false;
+            }, 250);
+        }
+
+        function aiMove() {
+            if (!gameActive) return;
+
+            moveCount++;
+            
+            // AI الأشرس - يختار الحركة بناءً على استراتيجية متطورة
+            let bestMove = getBestMove();
+            
+            if (bestMove !== -1) {
+                gameBoard[bestMove] = 'O';
+                updateCell(bestMove, 'O');
+
+                if (checkWin('O')) {
+                    gameActive = false;
+                    aiScore++;
+                    aiScoreEl.textContent = aiScore;
+                    status.textContent = moveCount <= 5 ? '🤖 AI فاز بسرعة البرق! ⚡' : '🤖 AI فاز! متوقع';
+                    highlightWinCells('O');
+                    return;
+                }
+
+                if (gameBoard.every(cell => cell !== '')) {
+                    gameActive = false;
+                    drawScore++;
+                    drawScoreEl.textContent = drawScore;
+                    status.textContent = moveCount >= 9 ? '🤝 تعادل في آخر لحظة...' : '🤝 تعادل! أنت محظوظ';
+                    return;
+                }
+
+                status.textContent = '👤 دورك';
+            }
+        }
+
+        function getBestMove() {
+            // الأولوية القصوى: الفوز بأقل عدد حركات
+            let bestScore = -Infinity;
+            let bestMove = -1;
+            let fastestWin = Infinity;
+
+            for (let i = 0; i < 9; i++) {
+                if (gameBoard[i] === '') {
+                    gameBoard[i] = 'O';
+                    let score = minimax(gameBoard, 0, false, -Infinity, Infinity);
+                    gameBoard[i] = '';
+                    
+                    // يفضل الفوز السريع
+                    if (score > bestScore || (score === bestScore && score > 0 && (10 - score) < fastestWin)) {
+                        bestScore = score;
+                        bestMove = i;
+                        if (score > 0) {
+                            fastestWin = 10 - score;
+                        }
+                    }
+                }
+            }
+
+            return bestMove;
+        }
+
+        function minimax(board, depth, isMaximizing, alpha, beta) {
+            // فوز AI
+            if (checkWin('O')) return 10 - depth;  // فوز أسرع = قيمة أعلى
+            // فوز اللاعب
+            if (checkWin('X')) return depth - 10;  // خسارة أبطأ = قيمة أعلى (لللاعب)
+            // تعادل
+            if (board.every(cell => cell !== '')) return 0;
+
+            if (isMaximizing) {
+                let maxEval = -Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (board[i] === '') {
+                        board[i] = 'O';
+                        let evaluation = minimax(board, depth + 1, false, alpha, beta);
+                        board[i] = '';
+                        maxEval = Math.max(maxEval, evaluation);
+                        alpha = Math.max(alpha, evaluation);
+                        if (beta <= alpha) break; // تقليم - أسرع
+                    }
+                }
+                return maxEval;
+            } else {
+                let minEval = Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (board[i] === '') {
+                        board[i] = 'X';
+                        let evaluation = minimax(board, depth + 1, true, alpha, beta);
+                        board[i] = '';
+                        minEval = Math.min(minEval, evaluation);
+                        beta = Math.min(beta, evaluation);
+                        if (beta <= alpha) break; // تقليم - أسرع
+                    }
+                }
+                return minEval;
+            }
+        }
+
+        function updateCell(index, player) {
+            const cells = document.querySelectorAll('.cell');
+            const cell = cells[index];
+            cell.textContent = player;
+            cell.classList.add('taken', player.toLowerCase());
+        }
+
+        function checkWin(player) {
+            return winConditions.some(condition => {
+                return condition.every(index => gameBoard[index] === player);
+            });
+        }
+
+        function highlightWinCells(player) {
+            const cells = document.querySelectorAll('.cell');
+            winConditions.forEach(condition => {
+                if (condition.every(index => gameBoard[index] === player)) {
+                    condition.forEach(index => {
+                        cells[index].classList.add('win');
+                    });
+                }
+            });
+        }
+
+        function resetGame() {
+            gameBoard = ['', '', '', '', '', '', '', '', ''];
+            gameActive = true;
+            aiThinking = false;
+            moveCount = 0;
+            createBoard();
+            status.textContent = '👤 دورك';
+        }
+
+        function resetAll() {
+            playerScore = 0;
+            aiScore = 0;
+            drawScore = 0;
+            playerScoreEl.textContent = '0';
+            aiScoreEl.textContent = '0';
+            drawScoreEl.textContent = '0';
+            resetGame();
+        }
+    </script>
+</body>
+</html>
